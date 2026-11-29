@@ -1,0 +1,22 @@
+# CPU pilot actually executed for the v0.2 report (small CNN, 20 epochs, full 45k train).
+dataset: cifar10n
+npz: data/cifar10n/cifar10n.npz   # or omit and set download: true to use torchvision + CIFAR-10N labels
+output: results/runs
+threads: 1
+seeds: [2]
+label_sets: [aggre, worst]
+methods: [ce, gce, elr, adaptive, full]
+augment: true
+model:
+  encoder: cnn
+  epochs: 20
+  batch_size: 128
+  embedding_dim: 64
+  n_prototypes: 16
+  device: auto
+trainer_options:
+  warmup: 5
+  ramp_epochs: 5
+  bank_size: 256
+  confidence: 0.5
+  refresh_epochs: 2

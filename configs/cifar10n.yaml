@@ -1,0 +1,23 @@
+# Full-budget CIFAR-10N protocol (GPU recommended). Not yet executed.
+dataset: cifar10n
+root: data
+download: true            # torchvision CIFAR-10 + CIFAR-10_human.pt from UCSC-REAL
+output: results/runs
+threads: 4
+seeds: [1, 2, 3]
+label_sets: [aggre, random1, worst]
+methods: [ce, gce, elr, adaptive, full]
+augment: true
+model:
+  encoder: cnn_large
+  epochs: 100
+  batch_size: 128
+  embedding_dim: 64
+  n_prototypes: 16
+  device: auto
+trainer_options:
+  warmup: 10
+  ramp_epochs: 10
+  bank_size: 512
+  confidence: 0.5
+  refresh_epochs: 2

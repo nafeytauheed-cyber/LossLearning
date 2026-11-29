@@ -9,7 +9,7 @@ import torch
 from torch.nn import functional as F
 
 from .adaptation import AdaptiveLossController, EMATeacher, InfluenceEstimator, ReferenceBank
-from .losses import LossLearningLoss, focal_loss
+from .losses import LossLearningLoss, elr_loss, focal_loss
 
 
 @dataclass
@@ -23,6 +23,8 @@ class TrainingConfig:
     loss: str = "ce"
     fixed_q: float = 0.7
     focal_gamma: float = 2.0
+    elr_lambda: float = 3.0
+    elr_beta: float = 0.7
     q_max: float = 0.8
     tau: float = 0.1
     delta: float = 0.15
@@ -71,16 +73,16 @@ class TrainingConfig:
         for key in ("q_max", "fixed_q", "tau", "delta", "confidence", "stability"):
             if not 0 <= getattr(self, key) <= 1:
                 raise ValueError(f"invalid {key}")
-        for key in ("rho", "teacher_beta"):
+        for key in ("rho", "teacher_beta", "elr_beta"):
             if not 0 <= getattr(self, key) < 1:
                 raise ValueError(f"invalid {key}")
         for key in ("lr", "width", "temperature", "clip_grad"):
             if not np.isfinite(getattr(self, key)) or getattr(self, key) <= 0:
                 raise ValueError(f"invalid {key}")
-        for key in ("weight_decay", "regularization", "consistency", "focal_gamma"):
+        for key in ("weight_decay", "regularization", "consistency", "focal_gamma", "elr_lambda"):
             if not np.isfinite(getattr(self, key)) or getattr(self, key) < 0:
                 raise ValueError(f"invalid {key}")
-        if self.loss not in ("ce", "gce", "focal") or self.reference_mode not in (
+        if self.loss not in ("ce", "gce", "focal", "elr") or self.reference_mode not in (
             "exact",
             "cached",
         ):
@@ -120,6 +122,9 @@ class LossLearningTrainer:
             c.neighbors, c.temperature, c.min_neighbors, c.reference_mode, c.entropy, c.gradient
         )
         self.loss_fn = LossLearningLoss()
+        self.elr_targets = (
+            torch.zeros(len(labels), len(classes), device=self.device) if c.loss == "elr" else None
+        )
         self.history = []
         self.sample_history = []
         self.epoch = 0
@@ -164,6 +169,10 @@ class LossLearningTrainer:
                 logits = self.model(x)
                 if not c.adaptive and c.loss == "focal":
                     loss = focal_loss(logits, y, c.focal_gamma)
+                elif not c.adaptive and c.loss == "elr":
+                    loss = elr_loss(
+                        logits, y, ids.to(self.device), self.elr_targets, c.elr_lambda, c.elr_beta
+                    )
                 else:
                     if not c.adaptive and c.loss == "gce":
                         q.fill_(c.fixed_q)
@@ -243,6 +252,7 @@ class LossLearningTrainer:
                 optimizer=self.optimizer.state_dict(),
                 controller=self.controller.__dict__,
                 bank=self.bank.__dict__,
+                elr_targets=self.elr_targets,
                 epoch=self.epoch,
                 step=self.step,
                 history=self.history,
@@ -272,6 +282,8 @@ class LossLearningTrainer:
                     setattr(obj, key, value.cpu())
         if self.bank.data is not None:
             self.bank.data = {k: v.cpu() for k, v in self.bank.data.items()}
+        if state.get("elr_targets") is not None:
+            self.elr_targets = state["elr_targets"].to(self.device)
         self.epoch, self.step = state["epoch"], state["step"]
         self.history, self.sample_history = state["history"], state["sample_history"]
         return self
