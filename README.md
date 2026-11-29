@@ -127,12 +127,14 @@ MNIST and CIFAR-10. See [reproducibility.md](docs/reproducibility.md) for budget
 | Ablations | 84 fits: 2 geometries × 3 seeds × 14 variants |
 | Class-dependent corruption | 36 fits: 2 geometries × 2 noise levels × 3 seeds × 3 methods |
 | Quick noisy-moons demonstration | 2 fits, CE versus full model |
+| CIFAR-10N real-noise pilot | 20 fits: 2 label sets × 2 seeds × 5 methods; 45k train, 20 epochs, small CNN, CPU |
 | Fashion-MNIST pilot | 4 fits; 2,000 train / 1,000 validation / 1,000 test, 10 epochs, seed 42 |
 | Numerical checks | Autograd, finite differences, 576 head-step pairs per learning rate, stale-feature comparisons |
 | Tests | 25 passing unit/integration tests; Ruff checks pass |
 
-CIFAR-10 training and full-scale image benchmarks **were not run**. Its download
-was interrupted while incomplete; no score is implied by the supplied configuration.
+Clean-label CIFAR-10 training and full-scale image benchmarks **were not run**; no
+score is implied by `configs/cifar10.yaml`. A CPU-scale CIFAR-10N pilot (20 fits)
+was run; see the CIFAR-10N section below.
 GitHub Actions is configured but has not been run on GitHub. No CI badge is claimed.
 
 ## Results
@@ -168,6 +170,29 @@ are in [results/release](results/release). [Result tables](docs/result_tables.md
 include standard deviations. [Experiment interpretation](docs/experiments.md)
 explains outcomes and limitations. No published strong-baseline scores are
 presented as if reproduced under this protocol.
+
+## Real human label noise: CIFAR-10N pilot
+
+A CPU pilot on [CIFAR-10N](docs/cifar10n.md) (small CNN, 20 epochs, 2 seeds, full
+45k training split, clean 10k test set). Test accuracy:
+
+| Labels (train noise) | CE | Fixed GCE | ELR* | Adaptive, linear head | Full model |
+|---|---:|---:|---:|---:|---:|
+| `aggre` (9.1%) | 70.12% | 70.16% | 67.22% | 70.23% | 69.90% |
+| `worst` (40.2%) | 66.27% | 67.27% | 52.88% | 67.37% | 65.98% |
+
+\*ELR with paper defaults stalls with this small network and optimizer; not a fair test of ELR.
+
+Unlike the Fashion-MNIST pilot, the controller fully activates (0% fallback) and
+gives mislabeled examples about 4× the q of clean ones. However, its
+contradiction score detects the real label errors worse than the plain
+per-example loss of the same model (AUROC 0.82 vs 0.87–0.90), and combining the
+two does not help. Accuracy differences from CE are within seed variation.
+Full-budget GPU runs (`configs/cifar10n.yaml`) have not been executed.
+
+```bash
+losslearning-benchmark --config configs/cifar10n.yaml   # downloads CIFAR-10 + CIFAR-10N labels
+```
 
 ## Ablation findings
 

@@ -34,7 +34,7 @@ def main(run_dirs):
     frame = pd.concat(frames).sort_values(["label_set", "method", "seed"])
     frame.to_csv(RELEASE / "summary.csv", index=False)
     g = frame.groupby(["label_set", "method"])
-    agg = g.agg(["mean", "std"])
+    agg = g[frame.select_dtypes("number").columns.drop("seed")].agg(["mean", "std"])
     seeds = g.seed.nunique()
     lines = []
     for label_set in frame.label_set.unique():
@@ -64,13 +64,16 @@ def main(run_dirs):
                 if "controller_detect_auroc" in frame
                 else "–"
             )
+            fallback = (
+                f"{r[('fallback_fraction', 'mean')]:.2f}" if m in ("adaptive", "full") else "–"
+            )
             lines.append(
                 f"| {m} | {fmt(r[('accuracy', 'mean')], r[('accuracy', 'std')])}"
                 f" | {fmt(r[('worst_class_recall', 'mean')], r[('worst_class_recall', 'std')], 100, 1)}"
                 f" | {fmt(r[('memorized_noisy', 'mean')], r[('memorized_noisy', 'std')], 100, 1)}"
                 f" | {fmt(r[('loss_detect_auroc', 'mean')], r[('loss_detect_auroc', 'std')], 1, 3)}"
                 f" | {ctrl} | {q}"
-                f" | {r[('fallback_fraction', 'mean')]:.2f}"
+                f" | {fallback}"
                 f" | {r[('runtime_seconds', 'mean')]:.0f} |"
             )
         lines.append("")
