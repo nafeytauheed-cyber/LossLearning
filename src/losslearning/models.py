@@ -5,6 +5,10 @@ from torch import nn
 from torch.nn import functional as F
 
 
+def _conv_block(cin, cout):
+    return [nn.Conv2d(cin, cout, 3, padding=1, bias=False), nn.BatchNorm2d(cout), nn.ReLU()]
+
+
 class PotentialFieldHead(nn.Module):
     def __init__(self, dimension: int, classes: int, prototypes: int = 16):
         super().__init__()
@@ -72,8 +76,22 @@ class LossLearningNet(nn.Module):
                 nn.Flatten(),
                 nn.Linear(512, embedding_dim),
             )
+        elif encoder == "cnn_large" and len(input_shape) == 3:
+            self.encoder = nn.Sequential(
+                *_conv_block(input_shape[0], 32),
+                *_conv_block(32, 32),
+                nn.MaxPool2d(2),
+                *_conv_block(32, 64),
+                *_conv_block(64, 64),
+                nn.MaxPool2d(2),
+                *_conv_block(64, 128),
+                nn.MaxPool2d(2),
+                nn.AdaptiveAvgPool2d(1),
+                nn.Flatten(),
+                nn.Linear(128, embedding_dim),
+            )
         else:
-            raise ValueError("mlp expects (N,D), cnn expects (N,C,H,W)")
+            raise ValueError("mlp expects (N,D), cnn/cnn_large expect (N,C,H,W)")
         if head not in ("linear", "potential"):
             raise ValueError("unknown head")
         self.head = (

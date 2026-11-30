@@ -23,3 +23,17 @@ class LossLearningLoss(nn.Module):
 def focal_loss(logits, targets, gamma=2.0):
     logp = F.log_softmax(logits, dim=1).gather(1, targets[:, None]).squeeze(1)
     return (-(1 - logp.exp()).pow(gamma) * logp).mean()
+
+
+def elr_loss(logits, targets, ids, ema_targets, lam=3.0, beta=0.7):
+    """Early-learning regularization (Liu et al., NeurIPS 2020).
+
+    ``ema_targets`` is an (N, K) buffer of temporally ensembled predictions indexed by
+    stable training IDs. It is updated in place without gradient; the regularizer
+    log(1 - <t_i, p_i>) pulls predictions toward their own early-learning targets.
+    """
+    p = F.softmax(logits, dim=1).clamp(1e-4, 1 - 1e-4)
+    with torch.no_grad():
+        ema_targets[ids] = beta * ema_targets[ids] + (1 - beta) * (p / p.sum(1, keepdim=True))
+    regularizer = torch.log1p(-(ema_targets[ids] * p).sum(1).clamp(max=1 - 1e-6)).mean()
+    return F.cross_entropy(logits, targets) + lam * regularizer

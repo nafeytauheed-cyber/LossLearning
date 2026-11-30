@@ -31,6 +31,7 @@ METHODS = {
     "ce": dict(adaptive_loss=False),
     "focal": dict(adaptive_loss=False, trainer_options={"loss": "focal"}),
     "gce": dict(adaptive_loss=False, trainer_options={"loss": "gce"}),
+    "elr": dict(adaptive_loss=False, trainer_options={"loss": "elr"}),
     "potential_ce": dict(adaptive_loss=False, head="potential"),
     "adaptive": dict(adaptive_loss=True),
     "full": dict(adaptive_loss=True, head="potential"),
@@ -87,6 +88,10 @@ def run_benchmark(config, ablate=False, quick=False):
     torch.set_num_threads(config.get("threads", 1))
     warm = torch.nn.Linear(2, 2)
     torch.optim.AdamW(warm.parameters())
+    if config.get("dataset") == "cifar10n":
+        from .cifar10n import run_cifar10n_benchmark
+
+        return run_cifar10n_benchmark(config)
     if config.get("dataset") in ("fashion_mnist", "cifar10"):
         from .images import run_image_benchmark
 

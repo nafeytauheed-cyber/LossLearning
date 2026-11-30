@@ -1,0 +1,27 @@
+dataset: cifar10n
+npz: data/cifar10n/cifar10n.npz
+output: results/runs
+threads: 1
+seeds:
+- 1
+label_sets:
+- worst
+methods:
+- gce
+- elr
+- adaptive
+- full
+augment: true
+model:
+  encoder: cnn
+  epochs: 20
+  batch_size: 128
+  embedding_dim: 64
+  n_prototypes: 16
+  device: auto
+trainer_options:
+  warmup: 5
+  ramp_epochs: 5
+  bank_size: 256
+  confidence: 0.5
+  refresh_epochs: 2
